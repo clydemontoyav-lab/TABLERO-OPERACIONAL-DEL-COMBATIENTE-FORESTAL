@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Registro de Recursos y Logística (SCI)</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Recursos SCI">
+<meta name="theme-color" content="#171a15">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#171a15; --bg-panel:#1f231b; --bg-panel-raised:#262b20; --line:#3a4032;
+    --olive:#7c8560; --amber:#e0a530; --rust:#d9531e; --red:#c22f1f; --green-safe:#6f9a4a;
+    --text:#e8e6da; --text-dim:#9aa08a; --mono:'JetBrains Mono',monospace; --disp:'Oswald',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:14px;}
+  .wrap{max-width:640px;margin:0 auto;padding:0 0 50px;}
+  header{background:linear-gradient(180deg,#20241a,#171a15);border-bottom:3px solid var(--rust);padding:18px;}
+  .eyebrow{font-size:11px;letter-spacing:2px;color:var(--amber);text-transform:uppercase;}
+  h1{font-family:var(--disp);font-weight:700;font-size:22px;margin:6px 0 2px;text-transform:uppercase;}
+  .subline{color:var(--text-dim);font-size:12px;line-height:1.5;}
+  section{padding:20px 18px 4px;}
+  .sec-title{font-family:var(--disp);font-weight:600;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--olive);margin:0 0 12px;display:flex;align-items:center;gap:8px;}
+  .sec-title::after{content:'';flex:1;height:1px;background:var(--line);}
+  .card{background:var(--bg-panel);border:1px solid var(--line);border-radius:3px;padding:16px;}
+
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:11px;color:var(--text-dim);letter-spacing:0.5px;text-transform:uppercase;margin-bottom:5px;}
+  .field input, .field select{
+    width:100%;background:var(--bg-panel-raised);border:1px solid var(--line);color:var(--text);
+    padding:10px 12px;border-radius:2px;font-family:var(--mono);font-size:14px;
+  }
+  .field input:focus, .field select:focus{outline:none;border-color:var(--rust);}
+  .field .hint{font-size:10px;color:var(--text-dim);margin-top:4px;}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  @media(max-width:560px){.field-row{grid-template-columns:1fr;}}
+
+  .tipo-row{display:flex;gap:8px;margin-bottom:16px;}
+  .tipo-btn{flex:1;background:var(--bg-panel-raised);border:1px solid var(--line);color:var(--text-dim);padding:12px 8px;border-radius:2px;text-align:center;cursor:pointer;font-family:var(--disp);font-weight:600;font-size:12px;letter-spacing:1px;text-transform:uppercase;}
+  .tipo-btn.activo{background:var(--rust);color:#fff;border-color:var(--rust);}
+
+  .btn{background:var(--rust);color:#fff;border:none;padding:12px 20px;border-radius:2px;font-family:var(--disp);font-weight:600;letter-spacing:1px;font-size:13px;cursor:pointer;text-transform:uppercase;width:100%;}
+  .btn:disabled{background:var(--olive);cursor:wait;}
+
+  .error-box{background:#2c1712;border-left:4px solid var(--red);padding:10px 12px;font-size:12px;margin-top:10px;border-radius:2px;display:none;}
+  .ok-box{background:#152414;border-left:4px solid var(--green-safe);padding:10px 12px;font-size:12px;margin-top:10px;border-radius:2px;display:none;}
+
+  footer{padding:16px 18px 30px;font-size:10px;color:var(--text-dim);line-height:1.7;border-top:1px solid var(--line);margin-top:20px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Herramienta compartida · Solo agrega, nunca sobreescribe</div>
+    <h1>Registro de Recursos y Logística</h1>
+    <div class="subline">ICS-211 (recursos/personal) y ICS-213 (solicitud de suministros). Cualquiera puede usar esto sin riesgo de pisar el registro de otro — cada envío crea un archivo nuevo.</div>
+  </header>
+
+  <section>
+    <div class="sec-title">1. Incidente</div>
+    <div class="card">
+      <div class="field">
+        <label>Selecciona el incidente</label>
+        <select id="incidenteSelect"><option value="">Cargando lista de incidentes…</option></select>
+        <div class="hint">Se carga automáticamente desde la carpeta "incidentes/" del repositorio</div>
+      </div>
+      <div class="field">
+        <label>Tu nombre (quién registra esto)</label>
+        <input type="text" id="quienRegistra" placeholder="Ej: Isabel Carrasco Soto, COER Huancavelica">
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-title">2. Tipo de registro</div>
+    <div class="tipo-row">
+      <div class="tipo-btn activo" data-tipo="ics211" onclick="setTipo('ics211')">ICS-211 · Recurso/Personal</div>
+      <div class="tipo-btn" data-tipo="ics213" onclick="setTipo('ics213')">ICS-213 · Solicitud/Logística</div>
+    </div>
+  </section>
+
+  <section id="formIcs211">
+    <div class="sec-title">3. Datos del recurso (ICS-211)</div>
+    <div class="card">
+      <div class="field-row">
+        <div class="field">
+          <label>Tipo de recurso</label>
+          <select id="r_tipo">
+            <option>Personal / Combatiente</option>
+            <option>Cuadrilla</option>
+            <option>Vehículo</option>
+            <option>Equipo de bombeo</option>
+            <option>Herramienta manual</option>
+            <option>Otro</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Cantidad</label>
+          <input type="text" id="r_cantidad" placeholder="Ej: 12">
+        </div>
+      </div>
+      <div class="field">
+        <label>Descripción / identificador</label>
+        <input type="text" id="r_descripcion" placeholder="Ej: Cuadrilla CBM Machico">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Procedencia</label>
+          <input type="text" id="r_procedencia" placeholder="Ej: Base Huancayo">
+        </div>
+        <div class="field">
+          <label>Asignación (sector/flanco)</label>
+          <input type="text" id="r_asignacion" placeholder="Ej: Flanco este">
+        </div>
+      </div>
+      <div class="field">
+        <label>Estado</label>
+        <select id="r_estado">
+          <option value="en_frente">En el frente (ya presente)</option>
+          <option value="en_camino">En camino</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section id="formIcs213" style="display:none;">
+    <div class="sec-title">3. Datos de la solicitud (ICS-213)</div>
+    <div class="card">
+      <div class="field-row">
+        <div class="field">
+          <label>Ítem solicitado</label>
+          <select id="s_item">
+            <option>Agua / hidratación</option>
+            <option>Alimentos</option>
+            <option>Combustible</option>
+            <option>Equipo de protección personal (EPP)</option>
+            <option>Herramientas</option>
+            <option>Apoyo médico</option>
+            <option>Otro</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Cantidad</label>
+          <input type="text" id="s_cantidad" placeholder="Ej: 40 litros">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Prioridad</label>
+          <select id="s_prioridad">
+            <option value="alta">Alta</option>
+            <option value="media">Media</option>
+            <option value="baja">Baja</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Estado</label>
+          <select id="s_estado">
+            <option value="en_requerimiento">En requerimiento (solicitado)</option>
+            <option value="en_camino">En camino</option>
+            <option value="entregado">Entregado</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Destino / a quién se entrega</label>
+        <input type="text" id="s_destino" placeholder="Ej: Flanco oeste, cuadrilla CBM Machico">
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <button class="btn" id="btnGuardar" onclick="descargarRegistro()">Descargar registro</button>
+    <div class="hint" style="text-align:center;margin-top:8px;color:var(--text-dim);font-size:11px;">Sube el archivo descargado a la carpeta "recursos/" del repositorio — no reemplaces ningún archivo existente</div>
+    <div class="error-box" id="errorBox"></div>
+    <div class="ok-box" id="okBox"></div>
+  </section>
+
+  <footer>
+    Cada envío genera un archivo nuevo — nunca modifiques ni borres archivos de otras personas en la carpeta "recursos/". El dashboard consolidado junta todos los registros automáticamente por incidente.
+  </footer>
+</div>
+
+<script>
+const OWNER = 'clydemontoyav-lab';
+const REPO = 'TABLERO-OPERACIONAL-DEL-COMBATIENTE-FORESTAL';
+
+let tipoActivo = 'ics211';
+
+function setTipo(t){
+  tipoActivo = t;
+  document.querySelectorAll('.tipo-btn').forEach(b => b.classList.toggle('activo', b.dataset.tipo === t));
+  document.getElementById('formIcs211').style.display = t === 'ics211' ? 'block' : 'none';
+  document.getElementById('formIcs213').style.display = t === 'ics213' ? 'block' : 'none';
+}
+
+async function cargarIncidentes(){
+  const select = document.getElementById('incidenteSelect');
+  try {
+    const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/incidentes`;
+    const res = await fetch(url);
+    if(!res.ok) throw new Error('No se encontró la carpeta incidentes/');
+    const listado = await res.json();
+    const archivos = listado.filter(f => f.name.endsWith('.json'));
+    if(archivos.length === 0){
+      select.innerHTML = '<option value="">No hay incidentes registrados todavía</option>';
+      return;
+    }
+    const registros = await Promise.all(archivos.map(async f => {
+      const r = await fetch(f.download_url);
+      const data = await r.json();
+      return { id: data.id, nombre: data.nombre, fecha: data.fecha_legible };
+    }));
+    registros.sort((a,b) => (b.fecha||'').localeCompare(a.fecha||''));
+    select.innerHTML = registros.map(r => `<option value="${r.id}">${r.nombre} — ${r.fecha}</option>`).join('');
+  } catch(e){
+    select.innerHTML = '<option value="">Error cargando incidentes — escribe el ID manualmente abajo</option>';
+  }
+}
+
+function descargarRegistro(){
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('okBox').style.display = 'none';
+
+  const incidenteId = document.getElementById('incidenteSelect').value;
+  const quienRegistra = document.getElementById('quienRegistra').value.trim();
+
+  if(!incidenteId){
+    document.getElementById('errorBox').textContent = 'Selecciona a qué incidente pertenece este registro.';
+    document.getElementById('errorBox').style.display = 'block';
+    return;
+  }
+  if(!quienRegistra){
+    document.getElementById('errorBox').textContent = 'Escribe tu nombre — necesario para trazabilidad de quién registró esto.';
+    document.getElementById('errorBox').style.display = 'block';
+    return;
+  }
+
+  const now = new Date();
+  const ts = now.toISOString();
+  let registro = {
+    tipo: tipoActivo,
+    incidente_id: incidenteId,
+    quien_registra: quienRegistra,
+    fecha: ts,
+    fecha_legible: now.toLocaleString('es-PE')
+  };
+
+  if(tipoActivo === 'ics211'){
+    registro.recurso = {
+      tipo_recurso: document.getElementById('r_tipo').value,
+      cantidad: document.getElementById('r_cantidad').value.trim(),
+      descripcion: document.getElementById('r_descripcion').value.trim(),
+      procedencia: document.getElementById('r_procedencia').value.trim(),
+      asignacion: document.getElementById('r_asignacion').value.trim(),
+      estado: document.getElementById('r_estado').value
+    };
+  } else {
+    registro.solicitud = {
+      item: document.getElementById('s_item').value,
+      cantidad: document.getElementById('s_cantidad').value.trim(),
+      prioridad: document.getElementById('s_prioridad').value,
+      estado: document.getElementById('s_estado').value,
+      destino: document.getElementById('s_destino').value.trim()
+    };
+  }
+
+  const nombreArchivo = `${tipoActivo}_${incidenteId}_${ts.replace(/[:.]/g,'-')}.json`;
+  const blob = new Blob([JSON.stringify(registro, null, 2)], {type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nombreArchivo;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  document.getElementById('okBox').textContent = `Descargado: ${nombreArchivo}. Súbelo a la carpeta "recursos/" del repositorio.`;
+  document.getElementById('okBox').style.display = 'block';
+}
+
+cargarIncidentes();
+</script>
+</body>
+</html>

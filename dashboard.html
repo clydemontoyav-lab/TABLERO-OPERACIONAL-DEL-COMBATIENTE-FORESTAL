@@ -90,6 +90,18 @@
   </section>
 
   <section>
+    <div class="sec-title">Recursos y Logística (SCI)</div>
+    <div class="kpi-row" id="kpiRecursosRow">
+      <div class="kpi"><div class="num">—</div><div class="lbl">Personal en el frente</div></div>
+      <div class="kpi"><div class="num">—</div><div class="lbl">Personal en camino</div></div>
+      <div class="kpi"><div class="num">—</div><div class="lbl">Solicitudes pendientes</div></div>
+    </div>
+    <div class="card" id="recursosCard">
+      <div class="estado-vacio">Cargando recursos…</div>
+    </div>
+  </section>
+
+  <section>
     <div class="sec-title">Historial</div>
     <div class="filtro-row" id="filtroRow">
       <div class="filtro-btn activo" data-filtro="todos" onclick="setFiltro('todos')">Todos</div>
@@ -123,8 +135,11 @@ const colorEstado = { activo: '#c22f1f', controlado: '#e0a530', resuelto: '#6f9a
 
 function inicializarMapa(){
   mapaLeaflet = L.map('mapa').setView([-12.05, -75.2], 6);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 18, attribution: '© OpenStreetMap'
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics'
+  }).addTo(mapaLeaflet);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, opacity: 0.9
   }).addTo(mapaLeaflet);
   marcadoresLayer = L.layerGroup().addTo(mapaLeaflet);
 }
@@ -162,6 +177,10 @@ async function cargarTodo(){
     renderKPIs(registros);
     renderMapa(registros);
     renderTabla(registros);
+
+    const incidentesPorId = {};
+    registros.forEach(r => { incidentesPorId[r.id] = r; });
+    await cargarRecursos(incidentesPorId);
 
   } catch(e) {
     tablaCard.innerHTML = `<div class="estado-error">No se pudo cargar el historial (${e.message}). Revisa que OWNER/REPO estén bien configurados en este archivo, o que el repositorio sea público.</div>`;
@@ -202,6 +221,81 @@ function setFiltro(f){
   filtroActual = f;
   document.querySelectorAll('.filtro-btn').forEach(b => b.classList.toggle('activo', b.dataset.filtro === f));
   renderTabla(incidentesGlobal);
+}
+
+async function cargarRecursos(incidentesPorId){
+  const card = document.getElementById('recursosCard');
+  try {
+    const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/recursos`;
+    const res = await fetch(url);
+    if(res.status === 404){
+      card.innerHTML = `<div class="estado-vacio">Aún no hay registros en la carpeta "recursos/". Usa el formulario de Registro de Recursos y Logística para agregar el primero.</div>`;
+      renderKpiRecursos([]);
+      return;
+    }
+    if(!res.ok) throw new Error('GitHub API respondió ' + res.status);
+    const listado = await res.json();
+    const archivos = listado.filter(f => f.name.endsWith('.json'));
+    if(archivos.length === 0){
+      card.innerHTML = `<div class="estado-vacio">La carpeta "recursos/" existe pero está vacía todavía.</div>`;
+      renderKpiRecursos([]);
+      return;
+    }
+    const registros = await Promise.all(archivos.map(async f => (await fetch(f.download_url)).json()));
+    registros.sort((a,b) => new Date(b.fecha) - new Date(a.fecha));
+    renderKpiRecursos(registros);
+    renderRecursosCard(registros, incidentesPorId);
+  } catch(e){
+    card.innerHTML = `<div class="estado-error">No se pudo cargar recursos (${e.message}).</div>`;
+  }
+}
+
+function renderKpiRecursos(registros){
+  let enFrente = 0, enCamino = 0, pendientes = 0;
+  registros.forEach(r => {
+    if(r.tipo === 'ics211'){
+      const n = parseInt(r.recurso?.cantidad) || 0;
+      if(r.recurso?.estado === 'en_frente') enFrente += n;
+      if(r.recurso?.estado === 'en_camino') enCamino += n;
+    } else if(r.tipo === 'ics213'){
+      if(r.solicitud?.estado === 'en_requerimiento') pendientes++;
+    }
+  });
+  const nums = document.querySelectorAll('#kpiRecursosRow .num');
+  nums[0].textContent = enFrente;
+  nums[1].textContent = enCamino;
+  nums[2].textContent = pendientes;
+}
+
+const estadoRecursoColor = { en_frente: 'resuelto', en_camino: 'controlado', en_requerimiento: 'activo', entregado: 'resuelto' };
+const estadoRecursoTexto = { en_frente: 'En el frente', en_camino: 'En camino', en_requerimiento: 'En requerimiento', entregado: 'Entregado' };
+
+function renderRecursosCard(registros, incidentesPorId){
+  const porIncidente = {};
+  registros.forEach(r => {
+    porIncidente[r.incidente_id] = porIncidente[r.incidente_id] || [];
+    porIncidente[r.incidente_id].push(r);
+  });
+
+  const bloques = Object.keys(porIncidente).map(id => {
+    const nombreIncidente = incidentesPorId[id]?.nombre || id;
+    const items = porIncidente[id].map(r => {
+      if(r.tipo === 'ics211'){
+        const rec = r.recurso;
+        return `<tr><td>ICS-211</td><td>${rec.tipo_recurso} — ${rec.descripcion || ''} (x${rec.cantidad || '?'})</td><td><span class="estado-pill ${estadoRecursoColor[rec.estado]}">${estadoRecursoTexto[rec.estado]}</span></td><td>${rec.asignacion || '—'}</td><td>${r.quien_registra}</td></tr>`;
+      } else {
+        const sol = r.solicitud;
+        return `<tr><td>ICS-213</td><td>${sol.item} (${sol.cantidad || '?'}) — prioridad ${sol.prioridad}</td><td><span class="estado-pill ${estadoRecursoColor[sol.estado]}">${estadoRecursoTexto[sol.estado]}</span></td><td>${sol.destino || '—'}</td><td>${r.quien_registra}</td></tr>`;
+      }
+    }).join('');
+    return `
+      <div style="margin-bottom:18px;">
+        <div style="font-family:var(--disp);font-weight:600;font-size:13px;color:var(--text);margin-bottom:6px;">${nombreIncidente}</div>
+        <table><thead><tr><th>Formato</th><th>Detalle</th><th>Estado</th><th>Asignación/Destino</th><th>Registrado por</th></tr></thead><tbody>${items}</tbody></table>
+      </div>`;
+  }).join('');
+
+  document.getElementById('recursosCard').innerHTML = bloques || '<div class="estado-vacio">Sin registros.</div>';
 }
 
 function renderTabla(registros){

@@ -195,15 +195,44 @@
     </section>
 
     <section>
+      <div class="sec-title">5. Puesto de Comando</div>
+      <div class="card">
+        <div class="field-row">
+          <div class="field">
+            <label>Comandante del Incidente (IC)</label>
+            <input type="text" id="icNombre" placeholder="Ej: Cap. CBP Clyde Montoya V.">
+          </div>
+          <div class="field">
+            <label>Frecuencia de radio</label>
+            <input type="text" id="icFrecuencia" placeholder="Ej: 155.700 MHz, canal 3">
+          </div>
+        </div>
+        <div class="field">
+          <label>Objetivos operacionales (este periodo)</label>
+          <input type="text" id="icObjetivos" placeholder="Ej: Contener flanco este, evacuar Centro Poblado Apio">
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-title">6. Guardar y compartir</div>
+      <div class="field">
+        <label>Estado de este incidente</label>
+        <input type="text" id="estadoIncidente" value="activo" list="estadoOpciones">
+        <datalist id="estadoOpciones"><option value="activo"><option value="controlado"><option value="resuelto"></datalist>
+        <div class="hint">Se guarda en el registro para el dashboard consolidado — escribe "activo", "controlado" o "resuelto"</div>
+      </div>
       <button class="btn" id="btnDescargar" onclick="descargarKML()">Descargar KML para Google Earth</button>
-      <div class="hint" style="text-align:center;margin-top:8px;color:var(--text-dim);font-size:11px;">El archivo incluye fecha/hora en el nombre — genera uno nuevo si la situación cambia</div>
+      <div class="hint" style="text-align:center;margin:8px 0;color:var(--text-dim);font-size:11px;">El archivo incluye fecha/hora en el nombre — genera uno nuevo si la situación cambia</div>
+      <button class="btn secondary" id="btnHistorial" onclick="descargarHistorial()">Agregar al historial (para el dashboard)</button>
+      <div class="hint" style="text-align:center;margin-top:8px;color:var(--text-dim);font-size:11px;">Descarga un archivo .json — súbelo a la carpeta "incidentes/" de tu repo para que aparezca en el dashboard consolidado</div>
     </section>
 
   </div>
 
   <footer>
     Las líneas, zonas y vigías son desplazamientos geométricos desde tus coordenadas. La pendiente es una estimación con datos SRTM/ASTER de resolución 30-90m — no sustituye lo que tú ves en terreno; ajusta siempre antes de usar en campo.<br>
-    Fuentes: clima — Open-Meteo (ECMWF/GFS). Elevación — Open-Meteo Elevation API (SRTM/ASTER). Ruta — OSRM (red vial OpenStreetMap, uso no comercial). Mapa — OpenStreetMap.
+    Fuentes: clima — Open-Meteo (ECMWF/GFS). Elevación — Open-Meteo Elevation API (SRTM/ASTER). Ruta — OSRM (red vial OpenStreetMap, uso no comercial). Mapa satelital — Esri World Imagery.
   </footer>
 </div>
 
@@ -212,9 +241,12 @@ let ESTADO = null; // guarda todo lo calculado para el KML
 
 // ===== MAPA CLICABLE =====
 const map = L.map('mapa').setView([-12.05, -75.2], 7); // centro aprox Peru central/sierra
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 18,
-  attribution: '© OpenStreetMap'
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19,
+  attribution: 'Esri, Maxar, Earthstar Geographics'
+}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19, opacity: 0.9
 }).addTo(map);
 
 const iconColors = { p1: '#d9531e', p2: '#e0a530', p3: '#c22f1f', pBase: '#4a9a6f' };
@@ -616,8 +648,43 @@ function kmlLine(name, coordsArr, styleUrl){
   return `<Placemark><name>${name}</name><styleUrl>${styleUrl}</styleUrl><LineString><coordinates>${coordStr}</coordinates></LineString></Placemark>`;
 }
 
+function descargarHistorial(){
+  if(!ESTADO){ return; }
+  const { nombre, p1, clima, topo, ruta } = ESTADO;
+  const estado = document.getElementById('estadoIncidente').value.trim().toLowerCase() || 'activo';
+  const now = new Date();
+  const ts = now.toISOString();
+
+  const registro = {
+    id: `${ts.replace(/[:.]/g,'-')}`,
+    nombre,
+    estado,
+    fecha: ts,
+    fecha_legible: now.toLocaleString('es-PE'),
+    lat: p1.lat,
+    lon: p1.lon,
+    puesto_comando: {
+      ic: document.getElementById('icNombre').value.trim() || null,
+      frecuencia: document.getElementById('icFrecuencia').value.trim() || null,
+      objetivos: document.getElementById('icObjetivos').value.trim() || null
+    },
+    clima: clima ? { viento_kmh: clima.wind, rafagas_kmh: clima.gust, humedad_pct: clima.hum, temp_c: clima.temp, flanco_expuesto: clima.flanco, nivel: clima.nivel } : null,
+    topografia: topo ? { elevacion_m: topo.eP1, pendiente_local_grados: topo.pendienteLocal, pendiente_avance_grados: topo.pendienteAvance } : null,
+    ruta: ruta ? { distancia_km: ruta.distKm, tiempo_min: ruta.durMin } : null
+  };
+
+  const nombreArchivo = `incidente_${registro.id}.json`;
+  const blob = new Blob([JSON.stringify(registro, null, 2)], {type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nombreArchivo;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 function descargarKML(){
   const { nombre, p1, p2, p3, pBase, spreadBearing, bearingAsumido, clima, ruta, geom } = ESTADO;
+  const estado = document.getElementById('estadoIncidente').value.trim() || 'activo';
   const now = new Date();
   const ts = now.toISOString().slice(0,16).replace('T','_').replace(':','');
   const fechaTexto = now.toLocaleString('es-PE');
