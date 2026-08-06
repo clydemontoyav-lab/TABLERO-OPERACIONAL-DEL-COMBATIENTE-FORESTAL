@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Tablero Operacional del Combatiente Forestal</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VCRZ Forestal">
+<meta name="theme-color" content="#171a15">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23171a15'/%3E%3Ctext x='50' y='68' font-size='60' text-anchor='middle' fill='%23d9531e'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23171a15'/%3E%3Ctext x='50' y='68' font-size='60' text-anchor='middle' fill='%23d9531e'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{
+    --bg:#171a15; --bg-panel:#1f231b; --bg-panel-raised:#262b20; --line:#3a4032;
+    --olive:#7c8560; --amber:#e0a530; --rust:#d9531e; --red:#c22f1f; --green-safe:#6f9a4a;
+    --text:#e8e6da; --text-dim:#9aa08a; --mono:'JetBrains Mono',monospace; --disp:'Oswald',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:14px;}
+  .wrap{max-width:820px;margin:0 auto;padding:0 0 50px;}
+  header{background:linear-gradient(180deg,#20241a,#171a15);border-bottom:3px solid var(--rust);padding:18px;}
+  .eyebrow{font-size:11px;letter-spacing:2px;color:var(--amber);text-transform:uppercase;}
+  h1{font-family:var(--disp);font-weight:700;font-size:24px;margin:6px 0 2px;text-transform:uppercase;}
+  .subline{color:var(--text-dim);font-size:12px;line-height:1.5;}
+  section{padding:20px 18px 4px;}
+  .sec-title{font-family:var(--disp);font-weight:600;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--olive);margin:0 0 12px;display:flex;align-items:center;gap:8px;}
+  .sec-title::after{content:'';flex:1;height:1px;background:var(--line);}
+  .card{background:var(--bg-panel);border:1px solid var(--line);border-radius:3px;padding:16px;}
+
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:11px;color:var(--text-dim);letter-spacing:0.5px;text-transform:uppercase;margin-bottom:5px;}
+  .field input{
+    width:100%;background:var(--bg-panel-raised);border:1px solid var(--line);color:var(--text);
+    padding:10px 12px;border-radius:2px;font-family:var(--mono);font-size:14px;
+  }
+  .field input:focus{outline:none;border-color:var(--rust);}
+  .field .hint{font-size:10px;color:var(--text-dim);margin-top:4px;}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  @media(max-width:560px){.field-row{grid-template-columns:1fr;}}
+
+  #mapa{height:280px;border:1px solid var(--line);border-radius:2px;margin-bottom:12px;background:#0c0e0a;}
+  .modo-row{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+  .modo-btn{
+    flex:1;min-width:90px;background:var(--bg-panel-raised);border:1px solid var(--line);color:var(--text-dim);
+    padding:8px 6px;border-radius:2px;font-family:var(--mono);font-size:11px;cursor:pointer;text-align:center;
+  }
+  .modo-btn.activo{background:var(--rust);color:#fff;border-color:var(--rust);}
+  .modo-hint{font-size:11px;color:var(--text-dim);margin-bottom:10px;text-align:center;}
+
+  .btn{background:var(--rust);color:#fff;border:none;padding:12px 20px;border-radius:2px;font-family:var(--disp);font-weight:600;letter-spacing:1px;font-size:13px;cursor:pointer;text-transform:uppercase;width:100%;}
+  .btn:disabled{background:var(--olive);cursor:wait;}
+  .btn.secondary{background:var(--bg-panel-raised);border:1px solid var(--olive);}
+
+  .error-box{background:#2c1712;border-left:4px solid var(--red);padding:10px 12px;font-size:12px;margin-top:10px;border-radius:2px;display:none;}
+
+  #resultados{display:none;}
+
+  .grid-weather{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:16px;}
+  .wcell{background:var(--bg-panel-raised);border:1px solid var(--line);padding:12px;border-radius:2px;}
+  .wcell .label{font-size:10px;color:var(--text-dim);letter-spacing:1px;text-transform:uppercase;}
+  .wcell .value{font-family:var(--disp);font-size:24px;font-weight:600;margin-top:4px;}
+  .wcell .unit{font-size:12px;color:var(--text-dim);font-weight:400;}
+
+  .diagram-row{display:flex;gap:18px;align-items:center;margin-top:16px;flex-wrap:wrap;}
+  .diagram{width:160px;height:160px;position:relative;flex-shrink:0;}
+  .flank-note{font-size:12px;color:var(--text-dim);max-width:380px;line-height:1.6;}
+
+  .verdict{margin-top:16px;padding:14px;border-radius:2px;border-left:5px solid var(--olive);background:var(--bg-panel-raised);}
+  .verdict.warn{border-left-color:var(--amber);}
+  .verdict.danger{border-left-color:var(--red);}
+  .verdict-title{font-family:var(--disp);font-weight:600;font-size:15px;margin-bottom:4px;}
+  .verdict-body{font-size:12px;color:var(--text-dim);line-height:1.6;}
+
+  .route-line{font-size:12px;color:var(--text-dim);margin-top:10px;line-height:1.6;}
+
+  .prop-card{background:var(--bg-panel-raised);border:1px solid var(--line);border-radius:2px;padding:12px;margin-top:10px;}
+  .prop-card.recommended{border-color:var(--rust);border-width:2px;}
+  .prop-card h4{font-family:var(--disp);font-size:14px;margin:0 0 4px;}
+  .prop-card .tag-rec{color:var(--rust);font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:700;}
+  .prop-card p{font-size:12px;color:var(--text-dim);margin:4px 0 0;line-height:1.5;}
+
+  footer{padding:16px 18px 30px;font-size:10px;color:var(--text-dim);line-height:1.7;border-top:1px solid var(--line);margin-top:20px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Herramienta individual · Uso en campo</div>
+    <h1>Tablero Operacional del Combatiente Forestal</h1>
+    <div class="subline">Toca el mapa para marcar los puntos, o pega coordenadas/link de Google Maps. Genera análisis táctico (VCRZ, viento, ruta, pendiente) y descarga el KML para Google Earth.</div>
+  </header>
+
+  <section>
+    <div class="sec-title">1. Coordenadas del incidente</div>
+    <div class="card">
+      <div class="modo-row" id="modoRow">
+        <div class="modo-btn activo" data-modo="p1" onclick="setModo('p1')">📍 Inicio</div>
+        <div class="modo-btn" data-modo="p2" onclick="setModo('p2')">📍 Avance</div>
+        <div class="modo-btn" data-modo="p3" onclick="setModo('p3')">📍 Se esparció</div>
+        <div class="modo-btn" data-modo="pBase" onclick="setModo('pBase')">📍 Base</div>
+      </div>
+      <div class="modo-hint" id="modoHint">Toca el mapa para marcar: <b>Punto de inicio</b></div>
+      <div id="mapa"></div>
+      <div class="field">
+        <label>Nombre / referencia del incidente</label>
+        <input type="text" id="nombreIncidente" placeholder="Ej: Cerro Apio, Lachaqui">
+      </div>
+      <div class="field">
+        <label>Punto de inicio (obligatorio)</label>
+        <input type="text" id="p1" placeholder="-12.778492, -74.984818  ó  https://www.google.com/maps/@-12.77,-74.98,15z">
+        <div class="hint">Pega "lat, lon" o la URL LARGA de Google Maps (no el link corto maps.app.goo.gl — ábrelo una vez y copia la URL que aparece en la barra de direcciones)</div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Punto de avance (opcional)</label>
+          <input type="text" id="p2" placeholder="-12.777867, -74.984921">
+        </div>
+        <div class="field">
+          <label>Punto donde se esparció (opcional)</label>
+          <input type="text" id="p3" placeholder="-12.777185, -74.985009">
+        </div>
+      </div>
+      <div class="field">
+        <label>Base / punto de salida de la cuadrilla (opcional — para calcular ruta y tiempo)</label>
+        <input type="text" id="pBase" placeholder="-12.7856, -74.9764">
+        <div class="hint">Si lo dejas vacío, no se calcula ruta ni tiempo de desplazamiento</div>
+      </div>
+      <div class="field">
+        <label>Distancia de las líneas VCRZ al foco (metros)</label>
+        <input type="text" id="distLinea" value="70">
+        <div class="hint">Ajusta según lo que tú conoces del terreno real — es solo un punto de partida</div>
+      </div>
+
+      <button class="btn" id="btnAnalizar" onclick="analizar()">Analizar y generar propuestas</button>
+      <div class="error-box" id="errorBox"></div>
+    </div>
+  </section>
+
+  <div id="resultados">
+
+    <section>
+      <div class="sec-title">2. Clima en vivo</div>
+      <div class="card">
+        <div class="grid-weather" id="weatherCells">
+          <div class="wcell"><div class="label">Viento</div><div class="value">—</div></div>
+          <div class="wcell"><div class="label">Ráfagas</div><div class="value">—</div></div>
+          <div class="wcell"><div class="label">Humedad rel.</div><div class="value">—</div></div>
+          <div class="wcell"><div class="label">Temperatura</div><div class="value">—</div></div>
+        </div>
+        <div class="diagram-row">
+          <div class="diagram">
+            <svg viewBox="0 0 160 160" style="position:absolute;top:0;left:0;">
+              <circle cx="80" cy="80" r="70" fill="none" stroke="#3a4032" stroke-width="1"/>
+              <text x="80" y="14" fill="#9aa08a" font-size="9" text-anchor="middle">N</text>
+              <line id="spreadLine" x1="80" y1="80" x2="80" y2="18" stroke="#1e53d9" stroke-width="3"/>
+              <line id="windLine" x1="80" y1="80" x2="80" y2="25" stroke="#d95312" stroke-width="4"/>
+            </svg>
+          </div>
+          <div class="flank-note">Línea <b style="color:#5b8ee0">azul</b> = dirección de avance (calculada de tus puntos, o asumida N si solo diste uno). Línea <b style="color:var(--rust)">roja</b> = hacia dónde sopla el viento ahora.</div>
+        </div>
+        <div class="verdict" id="verdictBox">
+          <div class="verdict-title" id="verdictTitle">Calculando…</div>
+          <div class="verdict-body" id="verdictBody"></div>
+        </div>
+        <div class="route-line" id="routeLine"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-title">3. Topografía y pendiente</div>
+      <div class="card" id="topoCard">
+        <div class="grid-weather" id="topoCells">
+          <div class="wcell"><div class="label">Elevación (inicio)</div><div class="value">—</div></div>
+          <div class="wcell"><div class="label">Pendiente local</div><div class="value">—</div></div>
+          <div class="wcell"><div class="label">Pendiente de avance</div><div class="value">—</div></div>
+        </div>
+        <div class="verdict" id="topoVerdictBox">
+          <div class="verdict-title" id="topoVerdictTitle">Calculando…</div>
+          <div class="verdict-body" id="topoVerdictBody"></div>
+        </div>
+        <div class="route-line" id="topoFlancos"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-title">4. Propuestas VCRZ</div>
+      <div id="propuestas"></div>
+    </section>
+
+    <section>
+      <button class="btn" id="btnDescargar" onclick="descargarKML()">Descargar KML para Google Earth</button>
+      <div class="hint" style="text-align:center;margin-top:8px;color:var(--text-dim);font-size:11px;">El archivo incluye fecha/hora en el nombre — genera uno nuevo si la situación cambia</div>
+    </section>
+
+  </div>
+
+  <footer>
+    Las líneas, zonas y vigías son desplazamientos geométricos desde tus coordenadas. La pendiente es una estimación con datos SRTM/ASTER de resolución 30-90m — no sustituye lo que tú ves en terreno; ajusta siempre antes de usar en campo.<br>
+    Fuentes: clima — Open-Meteo (ECMWF/GFS). Elevación — Open-Meteo Elevation API (SRTM/ASTER). Ruta — OSRM (red vial OpenStreetMap, uso no comercial). Mapa — OpenStreetMap.
+  </footer>
+</div>
+
+<script>
+let ESTADO = null; // guarda todo lo calculado para el KML
+
+// ===== MAPA CLICABLE =====
+const map = L.map('mapa').setView([-12.05, -75.2], 7); // centro aprox Peru central/sierra
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '© OpenStreetMap'
+}).addTo(map);
+
+const iconColors = { p1: '#d9531e', p2: '#e0a530', p3: '#c22f1f', pBase: '#4a9a6f' };
+const iconLabels = { p1: 'Inicio', p2: 'Avance', p3: 'Se esparció', pBase: 'Base' };
+const markers = {};
+let modoActivo = 'p1';
+
+function hacerIcono(color){
+  return L.divIcon({
+    className: '', html: `<div style="background:${color};width:16px;height:16px;border-radius:50%;border:2px solid #171a15;"></div>`,
+    iconSize: [16,16], iconAnchor: [8,8]
+  });
+}
+
+function setModo(modo){
+  modoActivo = modo;
+  document.querySelectorAll('.modo-btn').forEach(b => b.classList.toggle('activo', b.dataset.modo === modo));
+  document.getElementById('modoHint').innerHTML = `Toca el mapa para marcar: <b>${modo==='p1'?'Punto de inicio': modo==='p2'?'Punto de avance': modo==='p3'?'Punto donde se esparció':'Base de la cuadrilla'}</b>`;
+}
+
+function colocarMarcador(modo, lat, lon, actualizarCampo=true){
+  if(markers[modo]) map.removeLayer(markers[modo]);
+  markers[modo] = L.marker([lat, lon], {icon: hacerIcono(iconColors[modo])}).addTo(map)
+    .bindTooltip(iconLabels[modo], {permanent:false});
+  if(actualizarCampo){
+    document.getElementById(modo).value = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+  }
+}
+
+map.on('click', function(e){
+  colocarMarcador(modoActivo, e.latlng.lat, e.latlng.lng);
+  // avanza automaticamente al siguiente modo logico para agilizar
+  const siguiente = { p1:'p2', p2:'p3', p3:'pBase', pBase:'pBase' };
+  if(modoActivo !== 'pBase') setModo(siguiente[modoActivo]);
+});
+
+// Si el usuario pega texto manualmente en un campo, sincroniza el marcador en el mapa
+['p1','p2','p3','pBase'].forEach(id => {
+  document.getElementById(id).addEventListener('change', function(){
+    const r = parseCoord(this.value);
+    if(r && !r.error){
+      colocarMarcador(id, r.lat, r.lon, false);
+      map.panTo([r.lat, r.lon]);
+    }
+  });
+});
+
+function parseCoord(str){
+  if(!str || !str.trim()) return null;
+  const s = str.trim();
+
+  // Link corto (maps.app.goo.gl o goo.gl/maps) - NO se puede resolver desde el navegador (CORS)
+  if(/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(s)){
+    return { error: 'LINK_CORTO' };
+  }
+
+  // Formato simple "lat, lon" o "lat,lon"
+  const simple = s.split(',').map(p => parseFloat(p.trim()));
+  if(simple.length === 2 && !isNaN(simple[0]) && !isNaN(simple[1]) && Math.abs(simple[0])<=90 && Math.abs(simple[1])<=180){
+    return { lat: simple[0], lon: simple[1] };
+  }
+
+  // URL completa de Google Maps: varios patrones posibles
+  const patterns = [
+    /@(-?\d+\.\d+),(-?\d+\.\d+)/,           // .../@-12.77,-74.98,15z
+    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,        // patron de lugar con detalle
+    /[?&]q=(-?\d+\.\d+),\+?(-?\d+\.\d+)/,   // ?q=-12.77,-74.98
+    /search\/(-?\d+\.\d+),\+?(-?\d+\.\d+)/  // /search/-12.77,+-74.98
+  ];
+  for(const re of patterns){
+    const m = s.match(re);
+    if(m) return { lat: parseFloat(m[1]), lon: parseFloat(m[2]) };
+  }
+
+  return { error: 'NO_RECONOCIDO' };
+}
+
+function bearing(a, b){
+  const toRad = d => d*Math.PI/180, toDeg = r => r*180/Math.PI;
+  const y = Math.sin(toRad(b.lon-a.lon)) * Math.cos(toRad(b.lat));
+  const x = Math.cos(toRad(a.lat))*Math.sin(toRad(b.lat)) - Math.sin(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.cos(toRad(b.lon-a.lon));
+  return (toDeg(Math.atan2(y,x)) + 360) % 360;
+}
+
+function offsetPoint(p, bearingDeg, distMeters){
+  const R = 6371000;
+  const toRad = d => d*Math.PI/180, toDeg = r => r*180/Math.PI;
+  const brng = toRad(bearingDeg);
+  const lat1 = toRad(p.lat), lon1 = toRad(p.lon);
+  const lat2 = Math.asin(Math.sin(lat1)*Math.cos(distMeters/R) + Math.cos(lat1)*Math.sin(distMeters/R)*Math.cos(brng));
+  const lon2 = lon1 + Math.atan2(Math.sin(brng)*Math.sin(distMeters/R)*Math.cos(lat1), Math.cos(distMeters/R)-Math.sin(lat1)*Math.sin(lat2));
+  return { lat: toDeg(lat2), lon: toDeg(lon2) };
+}
+
+function degToCompass(deg){
+  const dirs=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+  return dirs[Math.round(deg/22.5)%16];
+}
+function normalize180(a){ return ((a+180)%360+360)%360-180; }
+
+function mensajeError(resultado, campo){
+  if(!resultado) return null;
+  if(resultado.error === 'LINK_CORTO'){
+    return `El campo "${campo}" tiene un link corto de Google Maps (maps.app.goo.gl). El navegador no puede leer las coordenadas de un link corto por seguridad. Solución: abre ese link UNA vez (en el celular o aquí), y pega la URL LARGA que aparece en la barra de direcciones — esa sí trae las coordenadas.`;
+  }
+  if(resultado.error === 'NO_RECONOCIDO'){
+    return `No pude leer coordenadas en el campo "${campo}". Pega "latitud, longitud" (ej: -12.778492, -74.984818) o la URL larga de Google Maps.`;
+  }
+  return null;
+}
+
+function coordValida(resultado){
+  return resultado && !resultado.error;
+}
+
+async function analizar(){
+  document.getElementById('errorBox').style.display='none';
+  const raw1 = parseCoord(document.getElementById('p1').value);
+  if(!coordValida(raw1)){
+    const msg = mensajeError(raw1, 'Punto de inicio') || 'El punto de inicio es obligatorio y debe tener el formato: latitud, longitud (ej: -12.778492, -74.984818)';
+    document.getElementById('errorBox').textContent = msg;
+    document.getElementById('errorBox').style.display='block';
+    return;
+  }
+  const p1 = raw1;
+
+  const raw2 = parseCoord(document.getElementById('p2').value);
+  const raw3 = parseCoord(document.getElementById('p3').value);
+  const rawBase = parseCoord(document.getElementById('pBase').value);
+
+  const erroresOpcionales = [
+    mensajeError(document.getElementById('p2').value.trim() ? raw2 : null, 'Avance'),
+    mensajeError(document.getElementById('p3').value.trim() ? raw3 : null, 'Se esparció'),
+    mensajeError(document.getElementById('pBase').value.trim() ? rawBase : null, 'Base')
+  ].filter(Boolean);
+  if(erroresOpcionales.length){
+    document.getElementById('errorBox').textContent = erroresOpcionales.join(' | ');
+    document.getElementById('errorBox').style.display='block';
+    return;
+  }
+
+  const p2 = coordValida(raw2) ? raw2 : null;
+  const p3 = coordValida(raw3) ? raw3 : null;
+  const pBase = coordValida(rawBase) ? rawBase : null;
+  const distLinea = parseFloat(document.getElementById('distLinea').value) || 70;
+  const nombre = document.getElementById('nombreIncidente').value.trim() || 'Incidente sin nombre';
+
+  const btn = document.getElementById('btnAnalizar');
+  btn.disabled = true; btn.textContent = 'Analizando…';
+
+  // Direccion de avance: usa el ultimo punto disponible (p3>p2>p1) contra p1. Si solo hay p1, asume Norte (0) y avisa.
+  const puntoFinal = p3 || p2;
+  let spreadBearing, bearingAsumido = false;
+  if(puntoFinal){
+    spreadBearing = bearing(p1, puntoFinal);
+  } else {
+    spreadBearing = 0;
+    bearingAsumido = true;
+  }
+
+  const refPoint = p3 || p2 || p1;
+
+  ESTADO = { nombre, p1, p2, p3, pBase, distLinea, spreadBearing, bearingAsumido, refPoint };
+
+  document.getElementById('spreadLine').setAttribute('transform', `rotate(${spreadBearing},80,80)`);
+
+  try {
+    await cargarClima(refPoint, spreadBearing);
+  } catch(e) {
+    document.getElementById('verdictTitle').textContent = 'No se pudo cargar el clima';
+    document.getElementById('verdictBody').textContent = 'Revisa tu conexión. Puedes seguir viendo las propuestas VCRZ sin el dato de viento.';
+    document.getElementById('verdictBox').className = 'verdict warn';
+  }
+
+  if(pBase){
+    try { await cargarRuta(pBase, p1); }
+    catch(e){ document.getElementById('routeLine').textContent = 'No se pudo calcular la ruta (revisa conexión o coordenadas de base).'; }
+  } else {
+    document.getElementById('routeLine').textContent = '';
+  }
+
+  try { await cargarTopografia(p1, p2, p3, spreadBearing, distLinea); }
+  catch(e){
+    document.getElementById('topoVerdictTitle').textContent = 'No se pudo cargar la topografía';
+    document.getElementById('topoVerdictBody').textContent = 'Revisa tu conexión. Las propuestas VCRZ siguen generándose sin este dato.';
+    document.getElementById('topoVerdictBox').className = 'verdict warn';
+  }
+
+  generarPropuestas();
+
+  document.getElementById('resultados').style.display = 'block';
+  btn.disabled = false; btn.textContent = 'Analizar y generar propuestas';
+  document.getElementById('resultados').scrollIntoView({behavior:'smooth'});
+}
+
+async function cargarClima(refPoint, spreadBearing){
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${refPoint.lat}&longitude=${refPoint.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&timezone=auto`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('no ok');
+  const data = await res.json();
+  const c = data.current;
+  const wind=c.wind_speed_10m, gust=c.wind_gusts_10m, hum=c.relative_humidity_2m, temp=c.temperature_2m, dirFrom=c.wind_direction_10m;
+  const blowsTo = (dirFrom+180)%360;
+
+  const cells = document.querySelectorAll('#weatherCells .wcell');
+  cells[0].innerHTML = `<div class="label">Viento</div><div class="value">${wind.toFixed(0)}<span class="unit"> km/h</span></div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Sopla desde ${degToCompass(dirFrom)} hacia ${degToCompass(blowsTo)}</div>`;
+  cells[1].innerHTML = `<div class="label">Ráfagas</div><div class="value">${gust.toFixed(0)}<span class="unit"> km/h</span></div>`;
+  cells[2].innerHTML = `<div class="label">Humedad rel.</div><div class="value">${hum.toFixed(0)}<span class="unit">%</span></div>`;
+  cells[3].innerHTML = `<div class="label">Temperatura</div><div class="value">${temp.toFixed(0)}<span class="unit">°C</span></div>`;
+  document.getElementById('windLine').setAttribute('transform', `rotate(${blowsTo},80,80)`);
+
+  const diff = normalize180(blowsTo - spreadBearing);
+  const absDiff = Math.abs(diff);
+  let title, body, level='ok', flanco='ninguno';
+
+  if(ESTADO.bearingAsumido){
+    title = 'Dirección de avance asumida (Norte) — sin puntos suficientes';
+    body = 'Solo diste el punto de inicio, así que no se pudo calcular una dirección real de avance. El viento se muestra igual, pero la comparación de flanco no es confiable — evalúa con lo que tú ves en terreno.';
+    level = 'warn';
+  } else if(wind < 8){
+    title = 'Viento débil — comportamiento poco influenciado por viento';
+    body = 'El avance probablemente respondió más a pendiente/combustible que a viento. Las 3 propuestas son viables según terreno.';
+  } else if(absDiff <= 40){
+    level = wind>20?'danger':'warn';
+    title = 'Viento alineado con la cabeza del fuego';
+    body = `El viento empuja en la misma dirección del avance (diferencia ${absDiff.toFixed(0)}°). La cabeza va a acelerar.${wind>20?' Con este viento, evita ataque directo — prioriza la propuesta indirecta.':''}`;
+  } else if(diff > 40 && diff <= 140){
+    level = wind>18?'danger':'warn';
+    title = `Flanco ESTE expuesto (diferencia ${diff.toFixed(0)}°)`;
+    body = 'El viento empuja hacia el flanco este — ahí saltan pavesas y el fuego se acelera lateralmente. Prioriza ese flanco o auméntale margen.';
+    flanco = 'este';
+  } else if(diff < -40 && diff >= -140){
+    level = wind>18?'danger':'warn';
+    title = `Flanco OESTE expuesto (diferencia ${Math.abs(diff).toFixed(0)}°)`;
+    body = 'El viento empuja hacia el flanco oeste — ese es el lado peligroso.';
+    flanco = 'oeste';
+  } else {
+    title = 'Viento en contra de la cabeza';
+    body = 'Puede frenar la cabeza pero genera giros erráticos. Aumenta el margen de todas las zonas seguras.';
+    level = 'warn';
+  }
+
+  document.getElementById('verdictTitle').textContent = title;
+  document.getElementById('verdictBody').textContent = body;
+  document.getElementById('verdictBox').className = 'verdict ' + level;
+
+  ESTADO.clima = { wind, gust, hum, temp, dirFrom, blowsTo, flanco, nivel: level };
+}
+
+async function cargarRuta(base, incidente){
+  const url = `https://router.project-osrm.org/route/v1/driving/${base.lon},${base.lat};${incidente.lon},${incidente.lat}?overview=full&geometries=geojson`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('no ok');
+  const data = await res.json();
+  if(data.code !== 'Ok' || !data.routes.length) throw new Error('sin ruta');
+  const route = data.routes[0];
+  const durMin = route.duration/60, distKm = route.distance/1000;
+  document.getElementById('routeLine').textContent = `Ruta por carretera desde la base: ${distKm.toFixed(1)} km, ${durMin.toFixed(0)} min estimados en vehículo (red vial OSM — puede tener huecos en zonas rurales).`;
+  ESTADO.ruta = { durMin, distKm, coords: route.geometry.coordinates };
+}
+
+function distanciaMetros(a, b){
+  const R = 6371000, toRad = d => d*Math.PI/180;
+  const dLat = toRad(b.lat-a.lat), dLon = toRad(b.lon-a.lon);
+  const x = Math.sin(dLat/2)**2 + Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+
+async function consultarElevaciones(puntos){
+  const lats = puntos.map(p => p.lat).join(',');
+  const lons = puntos.map(p => p.lon).join(',');
+  const url = `https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lons}`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('no ok');
+  const data = await res.json();
+  return data.elevation; // array en el mismo orden que 'puntos'
+}
+
+async function cargarTopografia(p1, p2, p3, spreadBearing, distLinea){
+  // Puntos para pendiente local: 50m N/E/S/O del inicio
+  const pN = offsetPoint(p1, 0, 50), pE = offsetPoint(p1, 90, 50), pS = offsetPoint(p1, 180, 50), pO = offsetPoint(p1, 270, 50);
+  // Puntos de flanco/cabeza (misma geometria que usan las propuestas VCRZ)
+  const p1e = offsetPoint(p1, (spreadBearing+90)%360, distLinea);
+  const p1w = offsetPoint(p1, (spreadBearing-90+360)%360, distLinea);
+  const cabezaAdelante = offsetPoint(p1, spreadBearing, distLinea*2);
+
+  const puntoFinal = p3 || p2 || null;
+  const puntos = [p1, pN, pE, pS, pO, p1e, p1w, cabezaAdelante];
+  if(puntoFinal) puntos.push(puntoFinal);
+
+  const elev = await consultarElevaciones(puntos);
+  const [eP1, eN, eE, eS, eO, eP1e, eP1w, eCabeza, eFinal] = elev;
+
+  // Pendiente local: mayor diferencia entre el inicio y sus 4 vecinos a 50m
+  const diffs = [eN-eP1, eE-eP1, eS-eP1, eO-eP1].map(Math.abs);
+  const maxDiff = Math.max(...diffs);
+  const pendienteLocal = Math.atan(maxDiff/50) * 180/Math.PI;
+
+  // Pendiente de avance (si hay punto final): signo positivo = el fuego corre cuesta arriba
+  let pendienteAvance = null, distanciaAvance = null;
+  if(puntoFinal !== null && eFinal !== undefined){
+    distanciaAvance = distanciaMetros(p1, puntoFinal);
+    if(distanciaAvance > 5){
+      pendienteAvance = Math.atan((eFinal-eP1)/distanciaAvance) * 180/Math.PI;
+    }
+  }
+
+  // Render celdas
+  const cells = document.querySelectorAll('#topoCells .wcell');
+  cells[0].innerHTML = `<div class="label">Elevación (inicio)</div><div class="value">${eP1.toFixed(0)}<span class="unit"> m</span></div>`;
+  cells[1].innerHTML = `<div class="label">Pendiente local</div><div class="value">${pendienteLocal.toFixed(0)}<span class="unit">°</span></div>`;
+  if(pendienteAvance !== null){
+    cells[2].innerHTML = `<div class="label">Pendiente de avance</div><div class="value">${Math.abs(pendienteAvance).toFixed(0)}<span class="unit">° ${pendienteAvance>=0?'subiendo':'bajando'}</span></div>`;
+  } else {
+    cells[2].innerHTML = `<div class="label">Pendiente de avance</div><div class="value">—</div><div style="font-size:10px;color:var(--text-dim);">sin punto de avance/esparció</div>`;
+  }
+
+  // Clasificacion de pendiente local (misma referencia que ya usamos antes)
+  let nivel, titulo, cuerpo;
+  if(pendienteLocal < 15){
+    nivel = 'ok'; titulo = 'Pendiente local manejable (0-15°)';
+    cuerpo = 'Terreno relativamente suave en el punto de inicio.';
+  } else if(pendienteLocal < 30){
+    nivel = 'warn'; titulo = 'Pendiente local moderada (15-30°) — precaución';
+    cuerpo = 'Vigilar comportamiento del fuego, la velocidad de propagación aumenta con la pendiente.';
+  } else {
+    nivel = 'danger'; titulo = 'Pendiente local fuerte (>30°) — posible efecto chimenea';
+    cuerpo = 'Zona de trampa si es cañón/quebrada. Evitar ataque directo aquí, priorizar la propuesta indirecta.';
+  }
+  if(pendienteAvance !== null && pendienteAvance > 10){
+    cuerpo += ` Además, el fuego está corriendo CUESTA ARRIBA (${pendienteAvance.toFixed(0)}°) — la velocidad de avance puede ser varias veces mayor a la esperada en terreno plano.`;
+    if(nivel === 'ok') nivel = 'warn';
+  }
+  document.getElementById('topoVerdictTitle').textContent = titulo;
+  document.getElementById('topoVerdictBody').textContent = cuerpo;
+  document.getElementById('topoVerdictBox').className = 'verdict ' + nivel;
+
+  // Comparacion de flancos para sugerir mejor vigia (mas alto) vs mas expuesto
+  const flancos = [
+    {nombre:'Flanco este', diff: eP1e-eP1},
+    {nombre:'Flanco oeste', diff: eP1w-eP1},
+    {nombre:'Cabeza adelante', diff: eCabeza-eP1}
+  ];
+  const masAlto = flancos.reduce((a,b) => b.diff>a.diff?b:a);
+  document.getElementById('topoFlancos').textContent =
+    `Comparación de elevación respecto al inicio — Flanco este: ${flancos[0].diff>=0?'+':''}${flancos[0].diff.toFixed(0)}m · Flanco oeste: ${flancos[1].diff>=0?'+':''}${flancos[1].diff.toFixed(0)}m · Cabeza adelante: ${flancos[2].diff>=0?'+':''}${flancos[2].diff.toFixed(0)}m. ` +
+    `${masAlto.diff > 3 ? `"${masAlto.nombre}" es el punto más alto de los tres — mejor candidato para vigía/puesto de observación (más visibilidad, verificar in situ).` : 'Terreno relativamente parejo entre los tres puntos — la elevación no es un factor decisivo aquí, prioriza línea de vista real.'}`;
+
+  ESTADO.topo = { eP1, pendienteLocal, pendienteAvance, distanciaAvance, flancos, nivel };
+}
+
+function generarPropuestas(){
+  const { p1, distLinea, spreadBearing, clima } = ESTADO;
+  const flanco = clima ? clima.flanco : 'ninguno';
+  const nivel = clima ? clima.nivel : 'ok';
+
+  const eastBearing = (spreadBearing + 90) % 360;
+  const westBearing = (spreadBearing - 90 + 360) % 360;
+
+  const p1e = offsetPoint(p1, eastBearing, distLinea);
+  const p1w = offsetPoint(p1, westBearing, distLinea);
+  const cabezaAdelante = offsetPoint(p1, spreadBearing, distLinea*2);
+
+  const props = [
+    {
+      id: 1, nombre: 'Pinza doble flanco (ataque directo)',
+      recomendado: nivel==='ok' || nivel==='warn' ? false : false,
+      texto: 'Dos cuadrillas cierran desde el anclaje hacia la cabeza, una por cada flanco. Rápido si la intensidad es baja-moderada; expone dos equipos a la vez.'
+    },
+    {
+      id: 2, nombre: `Paralelo, flanco ${flanco==='oeste' ? 'oeste' : 'este'} prioritario`,
+      recomendado: (flanco==='este' || flanco==='oeste') && nivel!=='danger',
+      texto: `Una sola cuadrilla, línea desplazada ${distLinea}m del borde de fuego sobre el flanco ${flanco==='oeste'?'oeste':'este'}${flanco!=='ninguno' ? ' (el que el viento expone)' : ''}. Más conservador, más fácil de coordinar.`
+    },
+    {
+      id: 3, nombre: 'Indirecto con línea de anclaje adelantada (contrafuego)',
+      recomendado: nivel==='danger',
+      texto: `Nadie toca el fuego activo. Línea de contención a ${distLinea*2}m por delante de la cabeza. Usar cuando la intensidad es demasiado alta para ataque directo/paralelo — requiere dos vigías cruzados.`
+    }
+  ];
+
+  const cont = document.getElementById('propuestas');
+  cont.innerHTML = props.map(p => `
+    <div class="prop-card ${p.recomendado ? 'recommended' : ''}">
+      <h4>Propuesta ${p.id} — ${p.nombre}</h4>
+      ${p.recomendado ? '<div class="tag-rec">★ Coherente con el viento actual</div>' : ''}
+      <p>${p.texto}</p>
+    </div>
+  `).join('');
+
+  ESTADO.geom = { p1e, p1w, cabezaAdelante, eastBearing, westBearing };
+}
+
+function kmlPoint(name, lat, lon, styleUrl, desc){
+  return `<Placemark><name>${name}</name>${styleUrl?`<styleUrl>${styleUrl}</styleUrl>`:''}${desc?`<description><![CDATA[${desc}]]></description>`:''}<Point><coordinates>${lon},${lat},0</coordinates></Point></Placemark>`;
+}
+function kmlLine(name, coordsArr, styleUrl){
+  const coordStr = coordsArr.map(c => `${c.lon},${c.lat},0`).join(' ');
+  return `<Placemark><name>${name}</name><styleUrl>${styleUrl}</styleUrl><LineString><coordinates>${coordStr}</coordinates></LineString></Placemark>`;
+}
+
+function descargarKML(){
+  const { nombre, p1, p2, p3, pBase, spreadBearing, bearingAsumido, clima, ruta, geom } = ESTADO;
+  const now = new Date();
+  const ts = now.toISOString().slice(0,16).replace('T','_').replace(':','');
+  const fechaTexto = now.toLocaleString('es-PE');
+
+  let climaDesc = 'Sin datos de viento.';
+  if(clima){
+    climaDesc = `Viento: ${clima.wind.toFixed(0)} km/h desde ${degToCompass(clima.dirFrom)} hacia ${degToCompass(clima.blowsTo)}. Rafagas ${clima.gust.toFixed(0)} km/h. Humedad ${clima.hum.toFixed(0)}%. Temp ${clima.temp.toFixed(0)}C.`;
+  }
+  let rutaDesc = '';
+  if(ruta) rutaDesc = `Ruta desde base: ${ruta.distKm.toFixed(1)} km, ${ruta.durMin.toFixed(0)} min estimados.`;
+
+  let topoDesc = '';
+  if(ESTADO.topo){
+    const t = ESTADO.topo;
+    topoDesc = `Elevacion inicio: ${t.eP1.toFixed(0)}m. Pendiente local: ${t.pendienteLocal.toFixed(0)} grados.` +
+      (t.pendienteAvance !== null ? ` Pendiente de avance: ${Math.abs(t.pendienteAvance).toFixed(0)} grados ${t.pendienteAvance>=0?'(subiendo)':'(bajando)'}.` : '') +
+      ` Flanco este: ${t.flancos[0].diff>=0?'+':''}${t.flancos[0].diff.toFixed(0)}m, Flanco oeste: ${t.flancos[1].diff>=0?'+':''}${t.flancos[1].diff.toFixed(0)}m, Cabeza adelante: ${t.flancos[2].diff>=0?'+':''}${t.flancos[2].diff.toFixed(0)}m (respecto al inicio).`;
+  }
+
+  let placemarks = '';
+  placemarks += kmlPoint('Inicio', p1.lat, p1.lon, '#fireIcon');
+  if(p2) placemarks += kmlPoint('Avance', p2.lat, p2.lon, '#fireIcon');
+  if(p3) placemarks += kmlPoint('Se esparció', p3.lat, p3.lon, '#fireIcon');
+  if(pBase) placemarks += kmlPoint('Base', pBase.lat, pBase.lon, '#baseIcon');
+
+  placemarks += kmlPoint('Anclaje (P1/P2)', p1.lat, p1.lon, '#anchorIcon');
+  placemarks += kmlLine('Linea de ataque - flanco este (P1)', [p1, geom.p1e], '#attackLineE');
+  placemarks += kmlLine('Linea de ataque - flanco oeste (P1)', [p1, geom.p1w], '#attackLineW');
+  placemarks += kmlPoint('Linea de anclaje adelantada (P3, contrafuego)', geom.cabezaAdelante.lat, geom.cabezaAdelante.lon, '#indirectIcon', 'Punto central de la linea de contrafuego, propuesta 3');
+
+  if(ruta && ruta.coords){
+    const coordStr = ruta.coords.map(c => `${c[0]},${c[1]},0`).join(' ');
+    placemarks += `<Placemark><name>Ruta base-incidente: ${ruta.durMin.toFixed(0)} min / ${ruta.distKm.toFixed(1)} km</name><description><![CDATA[${rutaDesc}]]></description><styleUrl>#routeLine</styleUrl><LineString><coordinates>${coordStr}</coordinates></LineString></Placemark>`;
+  }
+
+  placemarks += kmlPoint('Analisis de viento y avance', p1.lat, p1.lon, '#windIcon',
+    `${climaDesc}<br/>Direccion de avance usada: ${spreadBearing.toFixed(0)} grados${bearingAsumido ? ' (ASUMIDA, no calculada de puntos reales)' : ' (calculada de tus puntos)'}<br/>Generado: ${fechaTexto}`);
+
+  const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document>
+  <name>VCRZ - ${nombre} - ${fechaTexto}</name>
+  <description>Generado por el Tablero Operacional del Combatiente Forestal el ${fechaTexto}. ${climaDesc} ${rutaDesc} ${topoDesc}
+ADVERTENCIA: lineas/zonas son desplazamientos geometricos, no analisis real de vegetacion. La pendiente es una estimacion SRTM/ASTER (30-90m resolucion). Validar en terreno. Este archivo es una FOTO de este momento - si la situacion cambia, genera uno nuevo, no asumas que este se actualiza solo.</description>
+  <Style id="fireIcon"><IconStyle><color>ff1e53d9</color><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/firedept.png</href></Icon></IconStyle></Style>
+  <Style id="baseIcon"><IconStyle><color>ff4a9a6f</color><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/truck.png</href></Icon></IconStyle></Style>
+  <Style id="anchorIcon"><IconStyle><color>ff2f9a6f</color><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/flag.png</href></Icon></IconStyle></Style>
+  <Style id="indirectIcon"><IconStyle><color>ff4a306f</color><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/target.png</href></Icon></IconStyle></Style>
+  <Style id="windIcon"><IconStyle><color>ff30a5e0</color><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/arrow.png</href></Icon></IconStyle></Style>
+  <Style id="attackLineE"><LineStyle><color>ff2f9a6f</color><width>4</width></LineStyle></Style>
+  <Style id="attackLineW"><LineStyle><color>ff30a5e0</color><width>4</width></LineStyle></Style>
+  <Style id="routeLine"><LineStyle><color>ffe0a530</color><width>4</width></LineStyle></Style>
+  ${placemarks}
+</Document>
+</kml>`;
+
+  const nombreArchivo = `VCRZ_${nombre.replace(/[^a-zA-Z0-9]/g,'_')}_${ts}.kml`;
+  const blob = new Blob([kml], {type: 'application/vnd.google-earth.kml+xml'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nombreArchivo;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
