@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Dashboard Consolidado — Incendios Forestales</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dashboard Incendios">
+<meta name="theme-color" content="#171a15">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{
+    --bg:#171a15; --bg-panel:#1f231b; --bg-panel-raised:#262b20; --line:#3a4032;
+    --olive:#7c8560; --amber:#e0a530; --rust:#d9531e; --red:#c22f1f; --green-safe:#6f9a4a;
+    --text:#e8e6da; --text-dim:#9aa08a; --mono:'JetBrains Mono',monospace; --disp:'Oswald',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:14px;}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 0 50px;}
+  header{background:linear-gradient(180deg,#20241a,#171a15);border-bottom:3px solid var(--rust);padding:18px;}
+  .eyebrow{font-size:11px;letter-spacing:2px;color:var(--amber);text-transform:uppercase;}
+  h1{font-family:var(--disp);font-weight:700;font-size:24px;margin:6px 0 2px;text-transform:uppercase;}
+  .subline{color:var(--text-dim);font-size:12px;line-height:1.5;}
+  section{padding:20px 18px 4px;}
+  .sec-title{font-family:var(--disp);font-weight:600;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--olive);margin:0 0 12px;display:flex;align-items:center;gap:8px;}
+  .sec-title::after{content:'';flex:1;height:1px;background:var(--line);}
+  .card{background:var(--bg-panel);border:1px solid var(--line);border-radius:3px;padding:16px;}
+
+  .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:16px;}
+  .kpi{background:var(--bg-panel-raised);border:1px solid var(--line);padding:12px;border-radius:2px;text-align:center;}
+  .kpi .num{font-family:var(--disp);font-size:28px;font-weight:700;}
+  .kpi .lbl{font-size:10px;color:var(--text-dim);letter-spacing:1px;text-transform:uppercase;margin-top:2px;}
+  .kpi.activo .num{color:var(--red);}
+  .kpi.controlado .num{color:var(--amber);}
+  .kpi.resuelto .num{color:var(--green-safe);}
+
+  #mapa{height:360px;border:1px solid var(--line);border-radius:2px;margin-bottom:4px;}
+
+  .filtro-row{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap;}
+  .filtro-btn{background:var(--bg-panel-raised);border:1px solid var(--line);color:var(--text-dim);padding:7px 14px;border-radius:2px;font-family:var(--mono);font-size:11px;cursor:pointer;}
+  .filtro-btn.activo{background:var(--rust);color:#fff;border-color:var(--rust);}
+
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px;}
+  th{text-align:left;color:var(--olive);font-family:var(--disp);font-size:11px;letter-spacing:1px;text-transform:uppercase;padding:8px 6px;border-bottom:1px solid var(--line);}
+  td{padding:8px 6px;border-bottom:1px solid var(--line);color:var(--text-dim);}
+  tr:hover td{color:var(--text);background:var(--bg-panel-raised);}
+  .estado-pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;text-transform:uppercase;letter-spacing:0.5px;}
+  .estado-pill.activo{background:#2c1712;color:var(--red);}
+  .estado-pill.controlado{background:#2c2410;color:var(--amber);}
+  .estado-pill.resuelto{background:#152414;color:var(--green-safe);}
+
+  .estado-vacio, .estado-error{text-align:center;padding:30px 16px;color:var(--text-dim);font-size:12px;line-height:1.7;}
+  .estado-error{color:var(--amber);}
+
+  .btn-refresh{background:var(--rust);color:#fff;border:none;padding:9px 16px;border-radius:2px;font-family:var(--disp);font-weight:600;letter-spacing:1px;font-size:12px;cursor:pointer;text-transform:uppercase;}
+  .btn-refresh:disabled{background:var(--olive);cursor:wait;}
+
+  footer{padding:16px 18px 30px;font-size:10px;color:var(--text-dim);line-height:1.7;border-top:1px solid var(--line);margin-top:20px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Dashboard consolidado · Solo lectura</div>
+    <h1>Incendios Forestales — Vista Consolidada</h1>
+    <div class="subline">Junta automáticamente todos los incidentes que se han subido a la carpeta "incidentes/" del repositorio. Actualiza este dashboard cargando la página de nuevo — no es en vivo minuto a minuto.</div>
+  </header>
+
+  <section>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:4px;">
+      <div class="sec-title" style="margin-bottom:0;">Resumen</div>
+      <button class="btn-refresh" id="btnRefresh" onclick="cargarTodo()">Actualizar ahora</button>
+    </div>
+    <div class="kpi-row" id="kpiRow">
+      <div class="kpi"><div class="num">—</div><div class="lbl">Total registrados</div></div>
+      <div class="kpi activo"><div class="num">—</div><div class="lbl">Activos</div></div>
+      <div class="kpi controlado"><div class="num">—</div><div class="lbl">Controlados</div></div>
+      <div class="kpi resuelto"><div class="num">—</div><div class="lbl">Resueltos</div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-title">Mapa consolidado</div>
+    <div class="card">
+      <div id="mapa"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-title">Historial</div>
+    <div class="filtro-row" id="filtroRow">
+      <div class="filtro-btn activo" data-filtro="todos" onclick="setFiltro('todos')">Todos</div>
+      <div class="filtro-btn" data-filtro="activo" onclick="setFiltro('activo')">Activos</div>
+      <div class="filtro-btn" data-filtro="controlado" onclick="setFiltro('controlado')">Controlados</div>
+      <div class="filtro-btn" data-filtro="resuelto" onclick="setFiltro('resuelto')">Resueltos</div>
+    </div>
+    <div class="card" id="tablaCard">
+      <div class="estado-vacio">Cargando incidentes…</div>
+    </div>
+  </section>
+
+  <footer>
+    Fuente: archivos JSON en la carpeta "incidentes/" del repositorio, generados por el Tablero Operacional del Combatiente Forestal (botón "Agregar al historial"). Este dashboard es de solo lectura — para cambiar el estado de un incidente, edita su archivo .json directamente en GitHub (campo "estado": "activo"/"controlado"/"resuelto") y actualiza esta página.
+  </footer>
+</div>
+
+<script>
+// ===== CONFIGURACION: ajustar si cambias de repo =====
+const OWNER = 'clydemontoyav-lab';
+const REPO = 'TABLERO-OPERACIONAL-DEL-COMBATIENTE-FORESTAL';
+const CARPETA = 'incidentes';
+// =======================================================
+
+let incidentesGlobal = [];
+let filtroActual = 'todos';
+let mapaLeaflet = null;
+let marcadoresLayer = null;
+
+const colorEstado = { activo: '#c22f1f', controlado: '#e0a530', resuelto: '#6f9a4a' };
+
+function inicializarMapa(){
+  mapaLeaflet = L.map('mapa').setView([-12.05, -75.2], 6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18, attribution: '© OpenStreetMap'
+  }).addTo(mapaLeaflet);
+  marcadoresLayer = L.layerGroup().addTo(mapaLeaflet);
+}
+
+async function cargarTodo(){
+  const btn = document.getElementById('btnRefresh');
+  btn.disabled = true; btn.textContent = 'Actualizando…';
+  const tablaCard = document.getElementById('tablaCard');
+
+  try {
+    const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${CARPETA}`;
+    const res = await fetch(url);
+    if(res.status === 404){
+      tablaCard.innerHTML = `<div class="estado-vacio">Aún no hay incidentes en la carpeta "${CARPETA}/". Sube el primer archivo .json (botón "Agregar al historial" en el tablero individual) para que aparezca aquí.</div>`;
+      renderKPIs([]);
+      return;
+    }
+    if(!res.ok) throw new Error('GitHub API respondió ' + res.status);
+    const listado = await res.json();
+
+    const archivosJson = listado.filter(f => f.name.endsWith('.json'));
+    if(archivosJson.length === 0){
+      tablaCard.innerHTML = `<div class="estado-vacio">La carpeta "${CARPETA}/" existe pero no tiene archivos .json todavía.</div>`;
+      renderKPIs([]);
+      return;
+    }
+
+    const registros = await Promise.all(archivosJson.map(async f => {
+      const r = await fetch(f.download_url);
+      return r.json();
+    }));
+
+    registros.sort((a,b) => new Date(b.fecha) - new Date(a.fecha));
+    incidentesGlobal = registros;
+    renderKPIs(registros);
+    renderMapa(registros);
+    renderTabla(registros);
+
+  } catch(e) {
+    tablaCard.innerHTML = `<div class="estado-error">No se pudo cargar el historial (${e.message}). Revisa que OWNER/REPO estén bien configurados en este archivo, o que el repositorio sea público.</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Actualizar ahora';
+  }
+}
+
+function renderKPIs(registros){
+  const total = registros.length;
+  const activos = registros.filter(r => r.estado === 'activo').length;
+  const controlados = registros.filter(r => r.estado === 'controlado').length;
+  const resueltos = registros.filter(r => r.estado === 'resuelto').length;
+  const kpis = document.querySelectorAll('#kpiRow .kpi .num');
+  kpis[0].textContent = total;
+  kpis[1].textContent = activos;
+  kpis[2].textContent = controlados;
+  kpis[3].textContent = resueltos;
+}
+
+function renderMapa(registros){
+  marcadoresLayer.clearLayers();
+  if(registros.length === 0) return;
+  const bounds = [];
+  registros.forEach(r => {
+    if(typeof r.lat !== 'number' || typeof r.lon !== 'number') return;
+    const color = colorEstado[r.estado] || '#9aa08a';
+    const marker = L.circleMarker([r.lat, r.lon], {
+      radius: 9, fillColor: color, color: '#171a15', weight: 2, fillOpacity: 0.9
+    }).bindPopup(`<b>${r.nombre}</b><br>Estado: ${r.estado}<br>${r.fecha_legible || ''}${r.clima ? `<br>Viento: ${r.clima.viento_kmh?.toFixed(0)} km/h` : ''}${r.topografia ? `<br>Pendiente: ${r.topografia.pendiente_local_grados?.toFixed(0)}°` : ''}`);
+    marker.addTo(marcadoresLayer);
+    bounds.push([r.lat, r.lon]);
+  });
+  if(bounds.length > 0) mapaLeaflet.fitBounds(bounds, {padding: [30,30], maxZoom: 12});
+}
+
+function setFiltro(f){
+  filtroActual = f;
+  document.querySelectorAll('.filtro-btn').forEach(b => b.classList.toggle('activo', b.dataset.filtro === f));
+  renderTabla(incidentesGlobal);
+}
+
+function renderTabla(registros){
+  const filtrados = filtroActual === 'todos' ? registros : registros.filter(r => r.estado === filtroActual);
+  const tablaCard = document.getElementById('tablaCard');
+
+  if(filtrados.length === 0){
+    tablaCard.innerHTML = `<div class="estado-vacio">No hay incidentes con este filtro.</div>`;
+    return;
+  }
+
+  const filas = filtrados.map(r => `
+    <tr>
+      <td>${r.fecha_legible || '—'}</td>
+      <td>${r.nombre || '—'}</td>
+      <td><span class="estado-pill ${r.estado}">${r.estado}</span></td>
+      <td>${r.clima ? r.clima.viento_kmh?.toFixed(0) + ' km/h' : '—'}</td>
+      <td>${r.topografia ? r.topografia.pendiente_local_grados?.toFixed(0) + '°' : '—'}</td>
+      <td>${typeof r.lat === 'number' ? r.lat.toFixed(4) + ', ' + r.lon.toFixed(4) : '—'}</td>
+    </tr>
+  `).join('');
+
+  tablaCard.innerHTML = `
+    <table>
+      <thead><tr><th>Fecha</th><th>Incidente</th><th>Estado</th><th>Viento</th><th>Pendiente</th><th>Coordenadas</th></tr></thead>
+      <tbody>${filas}</tbody>
+    </table>
+  `;
+}
+
+inicializarMapa();
+cargarTodo();
+</script>
+</body>
+</html>
