@@ -271,11 +271,12 @@ function toggleFullscreenMapa(){
 
 const map = L.map('mapa').setView([-12.05, -75.2], 7); // centro aprox Peru central/sierra
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-  maxZoom: 19,
+  maxZoom: 21,
+  maxNativeZoom: 17,
   attribution: 'Esri, Maxar, Earthstar Geographics'
 }).addTo(map);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-  maxZoom: 19, opacity: 0.9
+  maxZoom: 21, maxNativeZoom: 17, opacity: 0.9
 }).addTo(map);
 
 const iconColors = { p1: '#d9531e', p2: '#e0a530', p3: '#c22f1f', pBase: '#4a9a6f' };
@@ -723,7 +724,8 @@ function descargarHistorial(){
 }
 
 function descargarKML(){
-  const { nombre, p1, p2, p3, pBase, spreadBearing, bearingAsumido, clima, ruta, geom } = ESTADO;
+  const { nombre, p1, p2, p3, pBase, spreadBearing, bearingAsumido, clima, ruta, geom, distEfectiva } = ESTADO;
+  const distEfectivaKML = distEfectiva || 70;
   const estado = document.getElementById('estadoIncidente').value.trim() || 'activo';
   const now = new Date();
   const ts = now.toISOString().slice(0,16).replace('T','_').replace(':','');
@@ -755,6 +757,26 @@ function descargarKML(){
   placemarks += kmlLine('Linea de ataque - flanco oeste (P1)', [p1, geom.p1w], '#attackLineW');
   placemarks += kmlPoint('Linea de anclaje adelantada (P3, contrafuego)', geom.cabezaAdelante.lat, geom.cabezaAdelante.lon, '#indirectIcon', 'Punto central de la linea de contrafuego, propuesta 3');
 
+  // Vigia: en el candidato mas alto de los 3 (segun elevacion real, no al azar)
+  let vigiaPunto = geom.p1e, vigiaNombre = 'Flanco este';
+  if(ESTADO.topo && ESTADO.topo.flancos){
+    const candidatos = { 'Flanco este': geom.p1e, 'Flanco oeste': geom.p1w, 'Cabeza adelante': geom.cabezaAdelante };
+    const masAlto = ESTADO.topo.flancos.reduce((a,b) => b.diff>a.diff?b:a);
+    vigiaPunto = candidatos[masAlto.nombre];
+    vigiaNombre = masAlto.nombre;
+  }
+  placemarks += kmlPoint(`Vigía (punto más alto: ${vigiaNombre})`, vigiaPunto.lat, vigiaPunto.lon, '#lookoutIcon',
+    'Ubicado en el punto más alto de los 3 candidatos según elevación real (SRTM/ASTER). Debe tener línea de vista directa hacia el foco — confirmar en terreno.');
+
+  // Zona segura: en retaguardia, direccion opuesta al avance del fuego
+  const zonaSeguraCentro = offsetPoint(p1, (spreadBearing+180)%360, distEfectivaKML*1.5);
+  const zsN = offsetPoint(zonaSeguraCentro, 0, 40), zsS = offsetPoint(zonaSeguraCentro, 180, 40);
+  const zsE = offsetPoint(zonaSeguraCentro, 90, 40), zsO = offsetPoint(zonaSeguraCentro, 270, 40);
+  placemarks += `<Placemark><name>Zona segura (retaguardia)</name><description><![CDATA[Ubicada en dirección opuesta al avance del fuego, a ${(distEfectivaKML*1.5).toFixed(0)}m del inicio. Presumible zona ya quemada o sin combustible — confirmar visualmente antes de usar.]]></description><styleUrl>#safeZonePoly</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${zsN.lon},${zsN.lat},0 ${zsE.lon},${zsE.lat},0 ${zsS.lon},${zsS.lat},0 ${zsO.lon},${zsO.lat},0 ${zsN.lon},${zsN.lat},0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+
+  placemarks += kmlLine('Ruta de escape - flanco este a zona segura', [geom.p1e, zonaSeguraCentro], '#escapeLine');
+  placemarks += kmlLine('Ruta de escape - flanco oeste a zona segura', [geom.p1w, zonaSeguraCentro], '#escapeLine');
+
   if(ruta && ruta.coords){
     const coordStr = ruta.coords.map(c => `${c[0]},${c[1]},0`).join(' ');
     placemarks += `<Placemark><name>Ruta base-incidente: ${ruta.durMin.toFixed(0)} min / ${ruta.distKm.toFixed(1)} km</name><description><![CDATA[${rutaDesc}]]></description><styleUrl>#routeLine</styleUrl><LineString><coordinates>${coordStr}</coordinates></LineString></Placemark>`;
@@ -774,6 +796,9 @@ ADVERTENCIA: lineas/zonas son desplazamientos geometricos, no analisis real de v
   <Style id="attackLineE"><LineStyle><color>ff2f9a6f</color><width>4</width></LineStyle></Style>
   <Style id="attackLineW"><LineStyle><color>ff30a5e0</color><width>4</width></LineStyle></Style>
   <Style id="routeLine"><LineStyle><color>ffe0a530</color><width>4</width></LineStyle></Style>
+  <Style id="lookoutIcon"><IconStyle><color>ff30a5e0</color><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/ranger_station.png</href></Icon></IconStyle></Style>
+  <Style id="escapeLine"><LineStyle><color>ffe0a530</color><width>3</width></LineStyle></Style>
+  <Style id="safeZonePoly"><LineStyle><color>ff4a306f</color><width>2</width></LineStyle><PolyStyle><color>664a306f</color></PolyStyle></Style>
   ${placemarks}
 </Document>
 </kml>`;

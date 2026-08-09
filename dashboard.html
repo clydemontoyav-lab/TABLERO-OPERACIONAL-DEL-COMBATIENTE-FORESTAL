@@ -136,10 +136,10 @@ const colorEstado = { activo: '#c22f1f', controlado: '#e0a530', resuelto: '#6f9a
 function inicializarMapa(){
   mapaLeaflet = L.map('mapa').setView([-12.05, -75.2], 6);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics'
+    maxZoom: 21, maxNativeZoom: 17, attribution: 'Esri, Maxar, Earthstar Geographics'
   }).addTo(mapaLeaflet);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19, opacity: 0.9
+    maxZoom: 21, maxNativeZoom: 17, opacity: 0.9
   }).addTo(mapaLeaflet);
   marcadoresLayer = L.layerGroup().addTo(mapaLeaflet);
 }
