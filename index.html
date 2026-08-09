@@ -599,37 +599,48 @@ async function cargarTopografia(p1, p2, p3, spreadBearing, distLinea){
 }
 
 function generarPropuestas(){
-  const { p1, distLinea, spreadBearing, clima } = ESTADO;
+  const { p1, distLinea, spreadBearing, clima, topo } = ESTADO;
   const flanco = clima ? clima.flanco : 'ninguno';
-  const nivel = clima ? clima.nivel : 'ok';
+  const nivelClima = clima ? clima.nivel : 'ok';
+  const nivelTopo = topo ? topo.nivel : 'ok';
+
+  // Auto-escalado de seguridad: si el terreno o el viento estan en nivel de peligro,
+  // duplicamos la distancia de las lineas VCRZ automaticamente (no depende de que
+  // el usuario se acuerde de subir el numero a mano).
+  const enPeligro = (nivelClima === 'danger') || (nivelTopo === 'danger');
+  const distEfectiva = enPeligro ? distLinea * 2 : distLinea;
+  ESTADO.distEfectiva = distEfectiva;
+  ESTADO.enPeligro = enPeligro;
+
+  const nivel = enPeligro ? 'danger' : nivelClima;
 
   const eastBearing = (spreadBearing + 90) % 360;
   const westBearing = (spreadBearing - 90 + 360) % 360;
 
-  const p1e = offsetPoint(p1, eastBearing, distLinea);
-  const p1w = offsetPoint(p1, westBearing, distLinea);
-  const cabezaAdelante = offsetPoint(p1, spreadBearing, distLinea*2);
+  const p1e = offsetPoint(p1, eastBearing, distEfectiva);
+  const p1w = offsetPoint(p1, westBearing, distEfectiva);
+  const cabezaAdelante = offsetPoint(p1, spreadBearing, distEfectiva*2);
 
   const props = [
     {
       id: 1, nombre: 'Pinza doble flanco (ataque directo)',
-      recomendado: nivel==='ok' || nivel==='warn' ? false : false,
+      recomendado: false,
       texto: 'Dos cuadrillas cierran desde el anclaje hacia la cabeza, una por cada flanco. Rápido si la intensidad es baja-moderada; expone dos equipos a la vez.'
     },
     {
       id: 2, nombre: `Paralelo, flanco ${flanco==='oeste' ? 'oeste' : 'este'} prioritario`,
       recomendado: (flanco==='este' || flanco==='oeste') && nivel!=='danger',
-      texto: `Una sola cuadrilla, línea desplazada ${distLinea}m del borde de fuego sobre el flanco ${flanco==='oeste'?'oeste':'este'}${flanco!=='ninguno' ? ' (el que el viento expone)' : ''}. Más conservador, más fácil de coordinar.`
+      texto: `Una sola cuadrilla, línea desplazada ${distEfectiva}m del borde de fuego sobre el flanco ${flanco==='oeste'?'oeste':'este'}${flanco!=='ninguno' ? ' (el que el viento expone)' : ''}. Más conservador, más fácil de coordinar.`
     },
     {
       id: 3, nombre: 'Indirecto con línea de anclaje adelantada (contrafuego)',
       recomendado: nivel==='danger',
-      texto: `Nadie toca el fuego activo. Línea de contención a ${distLinea*2}m por delante de la cabeza. Usar cuando la intensidad es demasiado alta para ataque directo/paralelo — requiere dos vigías cruzados.`
+      texto: `Nadie toca el fuego activo. Línea de contención a ${distEfectiva*2}m por delante de la cabeza. Usar cuando la intensidad es demasiado alta para ataque directo/paralelo — requiere dos vigías cruzados.`
     }
   ];
 
   const cont = document.getElementById('propuestas');
-  cont.innerHTML = props.map(p => `
+  cont.innerHTML = (enPeligro ? `<div class="verdict danger" style="margin-bottom:12px;"><div class="verdict-title">Distancia VCRZ duplicada automáticamente</div><div class="verdict-body">Pendiente o viento en nivel de peligro detectado — las líneas y zonas se generaron a ${distEfectiva}m (el doble de tu valor base de ${distLinea}m) para dar más margen de seguridad. Verifica igual contra el terreno real.</div></div>` : '') + props.map(p => `
     <div class="prop-card ${p.recomendado ? 'recommended' : ''}">
       <h4>Propuesta ${p.id} — ${p.nombre}</h4>
       ${p.recomendado ? '<div class="tag-rec">★ Coherente con el viento actual</div>' : ''}
@@ -705,12 +716,12 @@ function descargarKML(){
   }
 
   let placemarks = '';
-  placemarks += kmlPoint('Inicio', p1.lat, p1.lon, '#fireIcon');
+  const descInicio = `<b>Punto de inicio / anclaje</b><br/>${climaDesc}<br/>${topoDesc}<br/>Direccion de avance usada: ${spreadBearing.toFixed(0)} grados${bearingAsumido ? ' (ASUMIDA, no calculada de puntos reales)' : ' (calculada de tus puntos)'}${ESTADO.enPeligro ? '<br/><b>Distancia VCRZ duplicada automaticamente por nivel de peligro detectado.</b>' : ''}<br/>Generado: ${fechaTexto}`;
+  placemarks += kmlPoint('Inicio / Anclaje (P1)', p1.lat, p1.lon, '#fireIcon', descInicio);
   if(p2) placemarks += kmlPoint('Avance', p2.lat, p2.lon, '#fireIcon');
   if(p3) placemarks += kmlPoint('Se esparció', p3.lat, p3.lon, '#fireIcon');
   if(pBase) placemarks += kmlPoint('Base', pBase.lat, pBase.lon, '#baseIcon');
 
-  placemarks += kmlPoint('Anclaje (P1/P2)', p1.lat, p1.lon, '#anchorIcon');
   placemarks += kmlLine('Linea de ataque - flanco este (P1)', [p1, geom.p1e], '#attackLineE');
   placemarks += kmlLine('Linea de ataque - flanco oeste (P1)', [p1, geom.p1w], '#attackLineW');
   placemarks += kmlPoint('Linea de anclaje adelantada (P3, contrafuego)', geom.cabezaAdelante.lat, geom.cabezaAdelante.lon, '#indirectIcon', 'Punto central de la linea de contrafuego, propuesta 3');
@@ -719,9 +730,6 @@ function descargarKML(){
     const coordStr = ruta.coords.map(c => `${c[0]},${c[1]},0`).join(' ');
     placemarks += `<Placemark><name>Ruta base-incidente: ${ruta.durMin.toFixed(0)} min / ${ruta.distKm.toFixed(1)} km</name><description><![CDATA[${rutaDesc}]]></description><styleUrl>#routeLine</styleUrl><LineString><coordinates>${coordStr}</coordinates></LineString></Placemark>`;
   }
-
-  placemarks += kmlPoint('Analisis de viento y avance', p1.lat, p1.lon, '#windIcon',
-    `${climaDesc}<br/>Direccion de avance usada: ${spreadBearing.toFixed(0)} grados${bearingAsumido ? ' (ASUMIDA, no calculada de puntos reales)' : ' (calculada de tus puntos)'}<br/>Generado: ${fechaTexto}`);
 
   const kml = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
