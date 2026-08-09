@@ -44,8 +44,23 @@
   .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
   @media(max-width:560px){.field-row{grid-template-columns:1fr;}}
 
-  #mapa{height:280px;border:1px solid var(--line);border-radius:2px;margin-bottom:12px;background:#0c0e0a;}
-  .modo-row{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+  #mapa{height:min(65vh, 520px); min-height:360px; border:1px solid var(--line); border-radius:2px; margin-bottom:8px; background:#0c0e0a;}
+  #mapa.pantalla-completa{
+    position:fixed; top:0; left:0; width:100vw; height:100vh; height:100dvh;
+    z-index:9999; margin:0; border-radius:0; border:none;
+  }
+  .mapa-toolbar{display:flex; justify-content:flex-end; margin-bottom:8px;}
+  .expandir-btn{
+    background:var(--bg-panel-raised); border:1px solid var(--olive); color:var(--text);
+    padding:7px 14px; border-radius:2px; font-family:var(--mono); font-size:12px; cursor:pointer;
+  }
+  .cerrar-mapa-btn{
+    position:fixed; top:14px; right:14px; z-index:10000; background:var(--rust); color:#fff;
+    border:none; padding:10px 16px; border-radius:2px; font-family:var(--disp); font-weight:600;
+    font-size:13px; letter-spacing:1px; text-transform:uppercase; cursor:pointer; display:none;
+  }
+  .cerrar-mapa-btn.visible{display:block;}
+  .modo-row{display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;}
   .modo-btn{
     flex:1;min-width:90px;background:var(--bg-panel-raised);border:1px solid var(--line);color:var(--text-dim);
     padding:8px 6px;border-radius:2px;font-family:var(--mono);font-size:11px;cursor:pointer;text-align:center;
@@ -107,7 +122,11 @@
         <div class="modo-btn" data-modo="pBase" onclick="setModo('pBase')">📍 Base</div>
       </div>
       <div class="modo-hint" id="modoHint">Toca el mapa para marcar: <b>Punto de inicio</b></div>
+      <div class="mapa-toolbar">
+        <div class="expandir-btn" onclick="toggleFullscreenMapa()">⛶ Expandir mapa</div>
+      </div>
       <div id="mapa"></div>
+      <button class="cerrar-mapa-btn" id="cerrarMapaBtn" onclick="toggleFullscreenMapa()">✕ Cerrar</button>
       <div class="field">
         <label>Nombre / referencia del incidente</label>
         <input type="text" id="nombreIncidente" placeholder="Ej: Cerro Apio, Lachaqui">
@@ -240,6 +259,16 @@
 let ESTADO = null; // guarda todo lo calculado para el KML
 
 // ===== MAPA CLICABLE =====
+function toggleFullscreenMapa(){
+  const mapaDiv = document.getElementById('mapa');
+  const cerrarBtn = document.getElementById('cerrarMapaBtn');
+  mapaDiv.classList.toggle('pantalla-completa');
+  cerrarBtn.classList.toggle('visible');
+  // Leaflet necesita que le avisen cuando su contenedor cambia de tamaño,
+  // si no, se queda con mosaicos a medio cargar / mal recortados.
+  setTimeout(() => map.invalidateSize(), 150);
+}
+
 const map = L.map('mapa').setView([-12.05, -75.2], 7); // centro aprox Peru central/sierra
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
   maxZoom: 19,
